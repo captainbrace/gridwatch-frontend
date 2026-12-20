@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GridWatch GH — Outage Feed</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="container">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+          <h2>Community Outage Feed</h2>
+          <p class="meta">Track and confirm power outages or voltage issues across Ghana.</p>
+        </div>
+        <button class="btn" id="toggleFormBtn">+ Log Outage</button>
+      </div>
+
+      <form id="outageForm" class="hidden" style="margin-top:1rem; border-top:1px solid var(--border); padding-top:1rem;">
+        <div id="formMsg"></div>
+        <div class="grid-2">
+          <div>
+            <label>City</label>
+            <input type="text" id="city" placeholder="e.g., Accra" required>
+          </div>
+          <div>
+            <label>Suburb / Area</label>
+            <input type="text" id="suburb" placeholder="e.g., Haatso" required>
+          </div>
+        </div>
+        <label>Status</label>
+        <select id="status">
+          <option value="Active Outage">Active Outage</option>
+          <option value="Low Voltage">Low Voltage</option>
+          <option value="Restored">Restored</option>
+        </select>
+        <label>Details</label>
+        <textarea id="description" rows="2" placeholder="Describe what you're seeing..."></textarea>
+        <div class="actions">
+          <button type="submit" class="btn">Submit Report</button>
+          <button type="button" class="btn btn-secondary" id="cancelFormBtn">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="filters">
+        <input type="text" id="filterCity" placeholder="Filter city (e.g., Accra)">
+        <input type="text" id="filterSuburb" placeholder="Filter suburb (e.g., Haatso)">
+        <select id="filterStatus">
+          <option value="">All Statuses</option>
+          <option value="Active Outage">Active Outage</option>
+          <option value="Low Voltage">Low Voltage</option>
+          <option value="Restored">Restored</option>
+        </select>
+        <button class="btn" id="applyFiltersBtn">Filter</button>
+      </div>
+    </div>
+
+    <div id="outageList"></div>
+  </main>
+
+  <script src="javacontrol/config.js"></script>
+  <script src="javacontrol/api.js"></script>
+  <script src="javacontrol/auth.js"></script>
+  <script src="javacontrol/feed.js"></script>
+</body>
+</html>

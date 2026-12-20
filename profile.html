@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GridWatch GH — Profile</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Original full-width top banner -->
+  <header class="navbar" id="navbar"></header>
+
+  <main class="container" style="max-width: 1100px;">
+    <div class="profile-grid">
+      <!-- LEFT COLUMN: Profile Stock Image + User Info Form -->
+      <div class="card">
+        <div class="profile-header-box">
+          <img
+            id="profileAvatar"
+            class="profile-avatar"
+            src="avatar.jpg"
+            alt="User profile photo"
+          >
+          <h2 id="displayUserName">My Profile</h2>
+          <p class="meta" id="displayUserEmail">Loading...</p>
+          <span class="badge badge-verified profile-role-badge" id="displayUserRole">user</span>
+        </div>
+
+        <div id="profileMsg"></div>
+
+        <form id="profileForm">
+          <label for="fullName">Full Name</label>
+          <input type="text" id="fullName" required>
+
+          <label for="email">Email</label>
+          <input type="email" id="email" disabled>
+
+          <label for="defaultArea">Default Suburb / Area (Auto-filters your feed)</label>
+          <input type="text" id="defaultArea" placeholder="e.g., Haatso">
+
+          <label for="backupType">Household Backup Type</label>
+          <select id="backupType">
+            <option value="None">None</option>
+            <option value="Power Station">Power Station</option>
+            <option value="Inverter / Solar">Inverter / Solar</option>
+            <option value="Generator">Generator</option>
+          </select>
+
+          <div class="actions">
+            <button type="submit" class="btn" style="width: 100%;">Save Profile</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- RIGHT COLUMN: Previous Outages in Their Region -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+          <div>
+            <h3>Previous Outages in Your Region</h3>
+            <p class="meta" id="regionSubtitle">Showing outage history for your saved area.</p>
+          </div>
+          <a href="index.html" class="btn btn-secondary btn-sm">View Full Feed</a>
+        </div>
+        <div id="regionOutages"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    if (!getToken()) window.location.href = 'login.html';
+
+    function badgeClass(status) {
+      if (status === 'Active Outage') return 'badge-active';
+      if (status === 'Low Voltage') return 'badge-low';
+      return 'badge-restored';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function loadRegionOutages(area) {
+      const container = document.getElementById('regionOutages');
+      const subtitle = document.getElementById('regionSubtitle');
+
+      if (!area || !area.trim()) {
+        subtitle.textContent = 'Set a Default Suburb / Area on the left to see local outage history.';
+        container.innerHTML = '<p class="meta">No default region saved yet.</p>';
+        return;
+      }
+
+      subtitle.textContent = `Outage history matching "${area.trim()}"`;
+      container.innerHTML = '<p class="meta">Loading regional outage history...</p>';
+
+      try {
+        const outages = await apiFetch(`/outages?suburb=${encodeURIComponent(area.trim())}`);
+        if (!outages.length) {
+          container.innerHTML = `<p class="meta">No previous outages recorded for <strong>${escapeHtml(area.trim())}</strong> yet.</p>`;
+          return;
+        }
+
+        container.innerHTML = outages.map((o) => `
+          <div class="history-item">
+            <div class="history-header">
+              <strong>${escapeHtml(o.suburb)}, ${escapeHtml(o.city)}</strong>
+              <div>
+                ${o.is_verified ? '<span class="badge badge-verified">Verified</span>' : ''}
+                <span class="badge ${badgeClass(o.status)}">${escapeHtml(o.status)}</span>
+              </div>
+            </div>
+            <p style="font-size:0.92rem; margin:0.35rem 0;">${escapeHtml(o.description)}</p>
+            <p class="meta">
+              Reported: ${new Date(o.created_at).toLocaleString()}
+              ${o.resolved_at ? ` • Restored: ${new Date(o.resolved_at).toLocaleString()}` : ''}
+              • ${o.confirmations} confirmation(s)
+            </p>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="msg msg-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function loadProfile() {
+      const user = await apiFetch('/auth/profile');
+      document.getElementById('displayUserName').textContent = user.full_name;
+      document.getElementById('displayUserEmail').textContent = user.email;
+      document.getElementById('displayUserRole').textContent = user.role || 'user';
+
+      document.getElementById('fullName').value = user.full_name;
+      document.getElementById('email').value = user.email;
+      document.getElementById('defaultArea').value = user.default_area || '';
+      document.getElementById('backupType').value = user.backup_type || 'None';
+
+      await loadRegionOutages(user.default_area);
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('profileMsg');
+      try {
+        const updated = await apiFetch('/auth/profile', {
+          method: 'PUT',
+          body: JSON.stringify({
+            full_name: document.getElementById('fullName').value,
+            default_area: document.getElementById('defaultArea').value,
+            backup_type: document.getElementById('backupType').value
+          })
+        });
+        localStorage.setItem('gw_user', JSON.stringify(updated));
+        document.getElementById('displayUserName').textContent = updated.full_name;
+        msg.innerHTML = '<div class="msg msg-ok">Profile updated!</div>';
+        renderNavbar();
+        await loadRegionOutages(updated.default_area);
+      } catch (err) {
+        msg.innerHTML = `<div class="msg msg-error">${escapeHtml(err.message)}</div>`;
+      }
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

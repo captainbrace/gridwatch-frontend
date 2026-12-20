@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GridWatch GH — Backup Planner & Guides</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="navbar" id="navbar"></header>
+  <main class="container">
+    <div class="card">
+      <h2>Backup Power Planner</h2>
+      <p class="meta">Select your appliances and expected outage hours to estimate required battery size.</p>
+      <div class="grid-2" style="margin-top:0.75rem;">
+        <div>
+          <label><input type="checkbox" class="appliance" value="15" checked style="width:auto;"> Wi-Fi Router (15W)</label>
+          <label><input type="checkbox" class="appliance" value="55" checked style="width:auto;"> Standing Fan (55W)</label>
+          <label><input type="checkbox" class="appliance" value="65" style="width:auto;"> Laptop Charger (65W)</label>
+          <label><input type="checkbox" class="appliance" value="150" style="width:auto;"> Fridge (150W)</label>
+          <label><input type="checkbox" class="appliance" value="90" style="width:auto;"> LED TV (90W)</label>
+        </div>
+        <div>
+          <label>Expected Outage Hours: <strong id="hoursLabel">4</strong> hrs</label>
+          <input type="range" id="hoursRange" min="1" max="18" value="4">
+          <div style="margin-top:1rem; padding:0.75rem; background:#f0fdfa; border-radius:8px;">
+            <p>Total Load: <strong id="totalWatts">70 W</strong></p>
+            <p>Required Capacity: <strong id="totalWh">280 Wh</strong></p>
+            <p>12V Battery Est.: <strong id="batteryAh">30 Ah</strong></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Safety & Energy Guides</h2>
+      <div id="guidesList"></div>
+    </div>
+  </main>
+
+  <script src="javacontrol/config.js"></script>
+  <script src="javacontrol/api.js"></script>
+  <script src="javacontrol/auth.js"></script>
+  <script src="javacontrol/calculator.js"></script>
+  <script src="javacontrol/guides.js"></script>
+</body>
+</html>

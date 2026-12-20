@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GridWatch GH — Sign In</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="centered-page">
+  <header class="navbar" id="navbar"></header>
+
+  <main class="centered-main">
+    <div class="card centered-card">
+      <h2 id="authTitle">Sign In</h2>
+      <p class="subtitle" id="authSubtitle">Access community outage logs and backup planner tools</p>
+      <div id="authMsg"></div>
+
+      <form id="authForm">
+        <div id="registerFields" class="hidden">
+          <label for="fullName">Full Name</label>
+          <input type="text" id="fullName" placeholder="Kwame Mensah">
+          <label for="defaultArea">Default Suburb / Area</label>
+          <input type="text" id="defaultArea" placeholder="e.g., Haatso">
+        </div>
+
+        <label for="email">Email</label>
+        <input type="email" id="email" required placeholder="you@example.com">
+
+        <label for="password">Password</label>
+        <div class="password-wrapper">
+          <input type="password" id="password" required minlength="6" placeholder="Min 6 characters">
+          <button
+            type="button"
+            class="toggle-password"
+            id="togglePasswordBtn"
+            aria-label="Show password"
+            title="Show password"
+          >
+            <!-- Eye icon (visible when password is hidden) -->
+            <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <!-- Eye-off icon (visible when password is shown) -->
+            <svg id="eyeOffIcon" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn" id="submitAuthBtn">Sign In</button>
+          <button type="button" class="btn btn-secondary" id="switchModeBtn">Need an account? Register</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="javacontrol/config.js"></script>
+  <script src="javacontrol/api.js"></script>
+  <script src="javacontrol/auth.js"></script>
+  <script>
+    // Toggle password visibility
+    const passwordInput = document.getElementById('password');
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const eyeIcon = document.getElementById('eyeIcon');
+    const eyeOffIcon = document.getElementById('eyeOffIcon');
+
+    togglePasswordBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      eyeIcon.classList.toggle('hidden', isHidden);
+      eyeOffIcon.classList.toggle('hidden', !isHidden);
+      togglePasswordBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      togglePasswordBtn.setAttribute('title', isHidden ? 'Hide password' : 'Show password');
+    });
+
+    // Toggle between Sign In and Register
+    let isRegister = false;
+    document.getElementById('switchModeBtn').addEventListener('click', () => {
+      isRegister = !isRegister;
+      document.getElementById('registerFields').classList.toggle('hidden', !isRegister);
+      document.getElementById('authTitle').textContent = isRegister ? 'Create Account' : 'Sign In';
+      document.getElementById('authSubtitle').textContent = isRegister
+        ? 'Join your neighborhood to report and confirm outages'
+        : 'Access community outage logs and backup planner tools';
+      document.getElementById('submitAuthBtn').textContent = isRegister ? 'Register' : 'Sign In';
+      document.getElementById('switchModeBtn').textContent = isRegister
+        ? 'Have an account? Sign In'
+        : 'Need an account? Register';
+    });
+
+    // Submit login or registration
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('authMsg');
+      msg.innerHTML = '';
+      try {
+        const endpoint = isRegister ? '/auth/register' : '/auth/login';
+        const payload = isRegister
+          ? {
+              full_name: document.getElementById('fullName').value,
+              default_area: document.getElementById('defaultArea').value,
+              email: document.getElementById('email').value,
+              password: document.getElementById('password').value
+            }
+          : {
+              email: document.getElementById('email').value,
+              password: document.getElementById('password').value
+            };
+        const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+        localStorage.setItem('gw_token', data.token);
+        localStorage.setItem('gw_user', JSON.stringify(data.user));
+        window.location.href = 'index.html';
+      } catch (err) {
+        msg.innerHTML = `<div class="msg msg-error">${err.message}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>
