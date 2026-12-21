@@ -7,18 +7,18 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <!-- Original full-width top banner -->
   <header class="navbar" id="navbar"></header>
 
   <main class="container" style="max-width: 1100px;">
     <div class="profile-grid">
-      <!-- LEFT COLUMN: Profile Stock Image + User Info Form -->
+      <!-- LEFT COLUMN: Profile Image + User Info Form -->
       <div class="card">
         <div class="profile-header-box">
           <img
             id="profileAvatar"
             class="profile-avatar"
             src="avatar.jpg"
+            onerror="this.src='https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=240&q=80';"
             alt="User profile photo"
           >
           <h2 id="displayUserName">My Profile</h2>
@@ -35,7 +35,7 @@
           <label for="email">Email</label>
           <input type="email" id="email" disabled>
 
-          <label for="defaultArea">Default Suburb / Area (Auto-filters your feed)</label>
+          <label for="defaultArea">Default Suburb / Area</label>
           <input type="text" id="defaultArea" placeholder="e.g., Haatso">
 
           <label for="backupType">Household Backup Type</label>
@@ -59,16 +59,16 @@
             <h3>Previous Outages in Your Region</h3>
             <p class="meta" id="regionSubtitle">Showing outage history for your saved area.</p>
           </div>
-          <a href="index.html" class="btn btn-secondary btn-sm">View Full Feed</a>
+          <a href="area-summary.html" class="btn btn-secondary btn-sm">Open Area Summary</a>
         </div>
         <div id="regionOutages"></div>
       </div>
     </div>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/auth.js"></script>
+  <script src="javacontrol/config.js"></script>
+  <script src="javacontrol/api.js"></script>
+  <script src="javacontrol/auth.js"></script>
   <script>
     if (!getToken()) window.location.href = 'login.html';
 
@@ -82,6 +82,18 @@
       return String(str || '').replace(/[&<>"']/g, (m) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
+    }
+
+    function fillUserFields(user) {
+      if (!user) return;
+      document.getElementById('displayUserName').textContent = user.full_name || 'My Profile';
+      document.getElementById('displayUserEmail').textContent = user.email || '';
+      document.getElementById('displayUserRole').textContent = user.role || 'user';
+
+      document.getElementById('fullName').value = user.full_name || '';
+      document.getElementById('email').value = user.email || '';
+      document.getElementById('defaultArea').value = user.default_area || '';
+      document.getElementById('backupType').value = user.backup_type || 'None';
     }
 
     async function loadRegionOutages(area) {
@@ -127,17 +139,20 @@
     }
 
     async function loadProfile() {
-      const user = await apiFetch('/auth/profile');
-      document.getElementById('displayUserName').textContent = user.full_name;
-      document.getElementById('displayUserEmail').textContent = user.email;
-      document.getElementById('displayUserRole').textContent = user.role || 'user';
+      // Slot in cached user data immediately so fields are never blank
+      const cached = getCurrentUser();
+      if (cached) fillUserFields(cached);
 
-      document.getElementById('fullName').value = user.full_name;
-      document.getElementById('email').value = user.email;
-      document.getElementById('defaultArea').value = user.default_area || '';
-      document.getElementById('backupType').value = user.backup_type || 'None';
-
-      await loadRegionOutages(user.default_area);
+      try {
+        const user = await apiFetch('/auth/profile');
+        localStorage.setItem('gw_user', JSON.stringify(user));
+        fillUserFields(user);
+        renderNavbar();
+        await loadRegionOutages(user.default_area);
+      } catch (err) {
+        document.getElementById('profileMsg').innerHTML = `<div class="msg msg-error">${escapeHtml(err.message)}</div>`;
+        if (cached) await loadRegionOutages(cached.default_area);
+      }
     }
 
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
@@ -153,7 +168,7 @@
           })
         });
         localStorage.setItem('gw_user', JSON.stringify(updated));
-        document.getElementById('displayUserName').textContent = updated.full_name;
+        fillUserFields(updated);
         msg.innerHTML = '<div class="msg msg-ok">Profile updated!</div>';
         renderNavbar();
         await loadRegionOutages(updated.default_area);

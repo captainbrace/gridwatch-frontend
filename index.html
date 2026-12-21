@@ -8,12 +8,13 @@
 </head>
 <body>
   <header class="navbar" id="navbar"></header>
+
   <main class="container">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
         <div>
           <h2>Community Outage Feed</h2>
-          <p class="meta">Track and confirm power outages or voltage issues across Ghana.</p>
+          <p class="meta">All reported power outages and voltage issues across Ghana.</p>
         </div>
         <button class="btn" id="toggleFormBtn">+ Log Outage</button>
       </div>
@@ -22,21 +23,21 @@
         <div id="formMsg"></div>
         <div class="grid-2">
           <div>
-            <label>City</label>
+            <label for="city">City</label>
             <input type="text" id="city" placeholder="e.g., Accra" required>
           </div>
           <div>
-            <label>Suburb / Area</label>
+            <label for="suburb">Suburb / Area</label>
             <input type="text" id="suburb" placeholder="e.g., Haatso" required>
           </div>
         </div>
-        <label>Status</label>
+        <label for="status">Status</label>
         <select id="status">
           <option value="Active Outage">Active Outage</option>
           <option value="Low Voltage">Low Voltage</option>
           <option value="Restored">Restored</option>
         </select>
-        <label>Details</label>
+        <label for="description">Details</label>
         <textarea id="description" rows="2" placeholder="Describe what you're seeing..."></textarea>
         <div class="actions">
           <button type="submit" class="btn">Submit Report</button>
@@ -47,6 +48,7 @@
 
     <div class="card">
       <div class="filters">
+        <input type="text" id="searchInput" placeholder="Search outages by city, suburb, status, or description...">
         <input type="text" id="filterCity" placeholder="Filter city (e.g., Accra)">
         <input type="text" id="filterSuburb" placeholder="Filter suburb (e.g., Haatso)">
         <select id="filterStatus">
@@ -56,15 +58,45 @@
           <option value="Restored">Restored</option>
         </select>
         <button class="btn" id="applyFiltersBtn">Filter</button>
+        <button type="button" class="btn btn-secondary" id="clearFiltersBtn">Show All</button>
       </div>
     </div>
 
-    <div id="outageList"></div>
+    <div id="outageList" class="outage-grid-2"></div>
   </main>
 
   <script src="javacontrol/config.js"></script>
   <script src="javacontrol/api.js"></script>
   <script src="javacontrol/auth.js"></script>
   <script src="javacontrol/feed.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const searchInput = document.getElementById('searchInput');
+      const filterCity = document.getElementById('filterCity');
+      const filterSuburb = document.getElementById('filterSuburb');
+      const filterStatus = document.getElementById('filterStatus');
+
+      filterCity.value = '';
+      filterSuburb.value = '';
+      filterStatus.value = '';
+      if (typeof loadOutages === 'function') loadOutages();
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        document.querySelectorAll('#outageList .card[data-id]').forEach((card) => {
+          const text = card.textContent.toLowerCase();
+          card.style.display = text.includes(q) ? '' : 'none';
+        });
+      });
+
+      document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+        searchInput.value = '';
+        filterCity.value = '';
+        filterSuburb.value = '';
+        filterStatus.value = '';
+        if (typeof loadOutages === 'function') loadOutages();
+      });
+    });
+  </script>
 </body>
 </html>

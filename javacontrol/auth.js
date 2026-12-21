@@ -3,27 +3,32 @@ function renderNavbar() {
   if (!nav) return;
 
   const user = getCurrentUser();
-  const isAuthPage = window.location.pathname.endsWith('/login.html') ||
-    window.location.pathname === 'login.html';
-
-  const primaryLinks = isAuthPage
-    ? ''
-    : `
-      <a href="index.html">Outage Feed</a>
-      <a href="guides.html">Planner & Guides</a>
-    `;
-
   nav.innerHTML = `
-    <a class="brand" href="${isAuthPage ? 'login.html' : 'index.html'}">⚡ GridWatch GH</a>
-    <div class="nav-links">
-      ${primaryLinks}
-      ${user && !isAuthPage ? `<a href="profile.html">Profile</a>` : ''}
-      ${user && user.role === 'admin' && !isAuthPage ? `<a href="admin.html">Admin</a>` : ''}
-      ${user
-        ? `<button class="btn btn-secondary btn-sm" id="logoutBtn">Logout (${user.full_name.split(' ')[0]})</button>`
-        : (isAuthPage ? '' : `<a class="btn btn-sm" href="login.html">Sign In</a>`)}
-    </div>
+    <a href="index.html" class="brand">⚡ GridWatch GH</a>
+    <button type="button" class="burger-btn" id="burgerBtn" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    <nav class="nav-links" id="navLinks">
+      <a href="index.html">Outage Feed</a>
+      <a href="area-summary.html">Area Summary</a>
+      <a href="guides.html">Tips & Guides</a>
+      ${user ? `
+        <a href="profile.html">Profile (${user.full_name.split(' ')[0]})</a>
+        ${user.role === 'admin' ? '<a href="admin.html">Admin</a>' : ''}
+        <button type="button" class="btn btn-secondary btn-sm" id="logoutBtn">Logout</button>
+      ` : `
+        <a href="login.html" class="btn btn-sm">Sign In</a>
+      `}
+    </nav>
   `;
+
+  const burgerBtn = document.getElementById('burgerBtn');
+  const navLinks = document.getElementById('navLinks');
+  if (burgerBtn && navLinks) {
+    burgerBtn.addEventListener('click', () => {
+      const isOpen = navLinks.classList.toggle('open');
+      burgerBtn.setAttribute('aria-expanded', isOpen);
+      burgerBtn.textContent = isOpen ? '✕' : '☰';
+    });
+  }
 
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) {

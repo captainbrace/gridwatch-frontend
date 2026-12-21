@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GridWatch GH — Area Summary</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="navbar" id="navbar"></header>
+
+  <main class="container">
+    <div class="card">
+      <h2>Area Outage Summary</h2>
+      <p class="meta">Enter a suburb or area to view total reports, breakdown by outage type, and local reports only.</p>
+      <form id="areaForm" class="filters" style="margin-top:0.85rem;">
+        <input type="text" id="areaInput" placeholder="Enter area / suburb (e.g., Haatso)" required>
+        <button type="submit" class="btn">View Summary</button>
+      </form>
+    </div>
+
+    <div id="summaryMsg"></div>
+
+    <div class="summary-stats" id="summaryStats" style="display:none;">
+      <div class="stat-box">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="meta">Total Outages Reported</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statTypes">0</div>
+        <div class="meta">Types of Outages Reported</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statActive">0</div>
+        <div class="meta">Active Outages</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statLow">0</div>
+        <div class="meta">Low Voltage</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statRestored">0</div>
+        <div class="meta">Restored</div>
+      </div>
+    </div>
+
+    <div class="card" id="areaOutagesCard" style="display:none;">
+      <h3 id="areaListTitle">Outages in Area</h3>
+      <div id="areaOutagesList" style="margin-top:0.75rem;"></div>
+    </div>
+  </main>
+
+  <script src="javacontrol/config.js"></script>
+  <script src="javacontrol/api.js"></script>
+  <script src="javacontrol/auth.js"></script>
+  <script>
+    function badgeClass(status) {
+      if (status === 'Active Outage') return 'badge-active';
+      if (status === 'Low Voltage') return 'badge-low';
+      return 'badge-restored';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function loadAreaSummary(area) {
+      const msg = document.getElementById('summaryMsg');
+      const stats = document.getElementById('summaryStats');
+      const card = document.getElementById('areaOutagesCard');
+      const list = document.getElementById('areaOutagesList');
+
+      msg.innerHTML = '';
+      if (!area || !area.trim()) return;
+
+      const cleanArea = area.trim();
+      list.innerHTML = '<p class="meta">Loading area summary...</p>';
+      card.style.display = 'block';
+      document.getElementById('areaListTitle').textContent = `Outages in "${cleanArea}"`;
+
+      try {
+        const outages = await apiFetch(`/outages?suburb=${encodeURIComponent(cleanArea)}`);
+
+        const counts = { 'Active Outage': 0, 'Low Voltage': 0, 'Restored': 0 };
+        const distinctTypes = new Set();
+
+        outages.forEach((o) => {
+          distinctTypes.add(o.status);
+          counts[o.status] = (counts[o.status] || 0) + 1;
+        });
+
+        document.getElementById('statTotal').textContent = outages.length;
+        document.getElementById('statTypes').textContent = distinctTypes.size;
+        document.getElementById('statActive').textContent = counts['Active Outage'];
+        document.getElementById('statLow').textContent = counts['Low Voltage'];
+        document.getElementById('statRestored').textContent = counts['Restored'];
+        stats.style.display = 'grid';
+
+        if (!outages.length) {
+          list.innerHTML = `<p class="meta">No outages reported in <strong>${escapeHtml(cleanArea)}</strong> yet.</p>`;
+          return;
+        }
+
+        list.innerHTML = outages.map((o) => `
+          <div class="history-item">
+            <div class="history-header">
+              <strong>${escapeHtml(o.suburb)}, ${escapeHtml(o.city)}</strong>
+              <div>
+                ${o.is_verified ? '<span class="badge badge-verified">Verified</span>' : ''}
+                <span class="badge ${badgeClass(o.status)}">${escapeHtml(o.status)}</span>
+              </div>
+            </div>
+            <p style="font-size:0.92rem; margin:0.35rem 0;">${escapeHtml(o.description)}</p>
+            <p class="meta">
+              Reported: ${new Date(o.created_at).toLocaleString()}
+              • ${o.confirmations} confirmation(s)
+            </p>
+          </div>
+        `).join('');
+      } catch (err) {
+        stats.style.display = 'none';
+        msg.innerHTML = `<div class="msg msg-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('areaForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadAreaSummary(document.getElementById('areaInput').value);
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const user = getCurrentUser();
+      if (user && user.default_area) {
+        document.getElementById('areaInput').value = user.default_area;
+        loadAreaSummary(user.default_area);
+      }
+    });
+  </script>
+</body>
+</html>
