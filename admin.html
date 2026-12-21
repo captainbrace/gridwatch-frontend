@@ -202,18 +202,20 @@
     }
 
     async function promoteUser(id) {
-      if (!confirm('Upgrade this user to Admin?')) return;
-      try {
-        await apiFetch(`/admin/users/${id}/role`, {
-          method: 'PATCH',
-          body: JSON.stringify({ role: 'admin' })
-        });
-        document.getElementById('adminMsg').innerHTML = '<div class="msg msg-ok">User upgraded to Admin!</div>';
-        loadAdminUsers();
-      } catch (err) {
-        document.getElementById('adminMsg').innerHTML = `<div class="msg msg-error">${esc(err.message)}</div>`;
-      }
-    }
+      if (!confirm('Promote this user to Admin? They will gain full moderation access.')) return;
+
+  const msg = document.getElementById('adminMsg');
+  try {
+    const res = await apiFetch(`/admin/users/${id}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role: 'admin' })
+    });
+    msg.innerHTML = `<div class="msg msg-ok">${esc(res.message || 'User promoted to Admin!')}</div>`;
+    loadAdminUsers();
+  } catch (err) {
+    msg.innerHTML = `<div class="msg msg-error">${esc(err.message)}</div>`;
+  }
+}
 
     async function deleteUser(id) {
       if (!confirm('Delete this user and ALL of their outage reports, comments, and confirmations?')) return;
