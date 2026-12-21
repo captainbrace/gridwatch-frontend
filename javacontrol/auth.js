@@ -2,6 +2,14 @@ function renderNavbar() {
   const nav = document.getElementById('navbar');
   if (!nav) return;
 
+  const isLoginPage = window.location.pathname.toLowerCase().endsWith('login.html');
+
+  // Login page: only show the logo and brand name
+  if (isLoginPage) {
+    nav.innerHTML = `<a href="index.html" class="brand">⚡ GridWatch GH</a>`;
+    return;
+  }
+
   const user = getCurrentUser();
   nav.innerHTML = `
     <a href="index.html" class="brand">⚡ GridWatch GH</a>
@@ -9,7 +17,7 @@ function renderNavbar() {
     <nav class="nav-links" id="navLinks">
       <a href="index.html">Outage Feed</a>
       <a href="area-summary.html">Area Summary</a>
-      <a href="guides.html">Tips & Guides</a>
+      <a href="guides.html">Planner & Guides</a>
       ${user ? `
         <a href="profile.html">Profile (${user.full_name.split(' ')[0]})</a>
         ${user.role === 'admin' ? '<a href="admin.html">Admin</a>' : ''}

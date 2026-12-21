@@ -8,24 +8,71 @@
 </head>
 <body>
   <header class="navbar" id="navbar"></header>
+
   <main class="container">
     <h2 style="margin-bottom:1rem;">Admin Moderation & Metrics</h2>
+    <div id="adminMsg"></div>
     <div class="grid-4" id="metricsCards"></div>
 
     <div class="card">
       <h3>Most Affected Suburbs</h3>
-      <table>
-        <thead><tr><th>Suburb</th><th>City</th><th>Reports</th></tr></thead>
-        <tbody id="topSuburbs"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Suburb</th><th>City</th><th>Reports</th></tr></thead>
+          <tbody id="topSuburbs"></tbody>
+        </table>
+      </div>
     </div>
 
+    <!-- OUTAGES SECTION: Default 5, Toggle All / None -->
     <div class="card">
-      <h3>Moderate Outage Reports</h3>
-      <table>
-        <thead><tr><th>Area</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead>
-        <tbody id="adminOutages"></tbody>
-      </table>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <div>
+          <h3>Moderate Outage Reports <span class="meta" id="outagesCountLabel">(5 Most Recent)</span></h3>
+        </div>
+        <div class="actions" style="margin:0;">
+          <button type="button" class="btn btn-secondary btn-sm" id="toggleOutagesBtn">Expand All</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="collapseOutagesBtn">Hide All</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="outagesTableWrap">
+        <table>
+          <thead><tr><th>Area</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead>
+          <tbody id="adminOutages">
+            <tr><td colspan="4" class="meta">Loading recent outages...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- USERS SECTION: Default 5, Toggle All / None -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <div>
+          <h3>Manage Users <span class="meta" id="usersCountLabel">(5 Most Recent)</span></h3>
+          <p class="meta">Upgrade standard users to Admin or delete normal users (also deletes all their outages, comments, and confirmations).</p>
+        </div>
+        <div class="actions" style="margin:0;">
+          <button type="button" class="btn btn-secondary btn-sm" id="toggleUsersBtn">Expand All</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="collapseUsersBtn">Hide All</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="usersTableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Area</th>
+              <th>Role</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsers">
+            <tr><td colspan="5" class="meta">Loading recent users...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </main>
 
@@ -33,5 +80,185 @@
   <script src="javacontrol/api.js"></script>
   <script src="javacontrol/auth.js"></script>
   <script src="javacontrol/admin.js"></script>
+  <script>
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // View states: 'recent' (default 5) | 'all' | 'none'
+    let outagesMode = 'recent';
+    let usersMode = 'recent';
+    let allUsersCache = [];
+    let allOutageRowsCache = [];
+
+    // Capture all rendered outage rows from admin.js and apply view mode
+    function applyOutagesView() {
+      const wrap = document.getElementById('outagesTableWrap');
+      const tbody = document.getElementById('adminOutages');
+      const label = document.getElementById('outagesCountLabel');
+      const toggleBtn = document.getElementById('toggleOutagesBtn');
+      const collapseBtn = document.getElementById('collapseOutagesBtn');
+
+      if (!wrap || !tbody) return;
+
+      if (outagesMode === 'none') {
+        wrap.style.display = 'none';
+        label.textContent = '(Hidden)';
+        toggleBtn.textContent = 'Show All';
+        collapseBtn.textContent = 'Show Recent 5';
+        return;
+      }
+
+      wrap.style.display = 'block';
+      const rows = allOutageRowsCache.length
+        ? allOutageRowsCache
+        : Array.from(tbody.querySelectorAll('tr'));
+
+      tbody.innerHTML = '';
+      const toShow = outagesMode === 'all' ? rows : rows.slice(0, 5);
+      toShow.forEach((row) => tbody.appendChild(row));
+
+      if (outagesMode === 'all') {
+        label.textContent = `(Showing All ${rows.length})`;
+        toggleBtn.textContent = 'Show Recent 5';
+      } else {
+        label.textContent = `(${Math.min(5, rows.length)} Most Recent of ${rows.length})`;
+        toggleBtn.textContent = 'Expand All';
+      }
+      collapseBtn.textContent = 'Hide All';
+    }
+
+    function renderUsersTable() {
+      const wrap = document.getElementById('usersTableWrap');
+      const tbody = document.getElementById('adminUsers');
+      const label = document.getElementById('usersCountLabel');
+      const toggleBtn = document.getElementById('toggleUsersBtn');
+      const collapseBtn = document.getElementById('collapseUsersBtn');
+
+      if (usersMode === 'none') {
+        wrap.style.display = 'none';
+        label.textContent = '(Hidden)';
+        toggleBtn.textContent = 'Show All';
+        collapseBtn.textContent = 'Show Recent 5';
+        return;
+      }
+
+      wrap.style.display = 'block';
+
+      if (!allUsersCache.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="meta">No users found.</td></tr>';
+        label.textContent = '(0)';
+        return;
+      }
+
+      const toShow = usersMode === 'all' ? allUsersCache : allUsersCache.slice(0, 5);
+
+      if (usersMode === 'all') {
+        label.textContent = `(Showing All ${allUsersCache.length})`;
+        toggleBtn.textContent = 'Show Recent 5';
+      } else {
+        label.textContent = `(${Math.min(5, allUsersCache.length)} Most Recent of ${allUsersCache.length})`;
+        toggleBtn.textContent = 'Expand All';
+      }
+      collapseBtn.textContent = 'Hide All';
+
+      const me = getCurrentUser();
+      tbody.innerHTML = toShow.map((u) => `
+        <tr>
+          <td>${esc(u.full_name)}</td>
+          <td>${esc(u.email)}</td>
+          <td>${esc(u.default_area || '—')}</td>
+          <td><span class="badge ${u.role === 'admin' ? 'badge-verified' : 'badge-low'}">${esc(u.role)}</span></td>
+          <td>
+            <div class="actions" style="margin:0;">
+              ${u.role !== 'admin'
+                ? `<button class="btn btn-sm" onclick="promoteUser(${u.id})">Make Admin</button>
+                   <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">Delete</button>`
+                : (me && me.id === u.id ? '<span class="meta">(You)</span>' : '<span class="meta">Admin</span>')}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadAdminUsers() {
+      const tbody = document.getElementById('adminUsers');
+      const msg = document.getElementById('adminMsg');
+      try {
+        const users = await apiFetch('/admin/users');
+        allUsersCache = [...users].sort((a, b) => {
+          if (a.created_at && b.created_at) {
+            return new Date(b.created_at) - new Date(a.created_at);
+          }
+          return (b.id || 0) - (a.id || 0);
+        });
+        renderUsersTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="meta">${esc(err.message)}</td></tr>`;
+        msg.innerHTML = `<div class="msg msg-error">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function promoteUser(id) {
+      if (!confirm('Upgrade this user to Admin?')) return;
+      try {
+        await apiFetch(`/admin/users/${id}/role`, {
+          method: 'PATCH',
+          body: JSON.stringify({ role: 'admin' })
+        });
+        document.getElementById('adminMsg').innerHTML = '<div class="msg msg-ok">User upgraded to Admin!</div>';
+        loadAdminUsers();
+      } catch (err) {
+        document.getElementById('adminMsg').innerHTML = `<div class="msg msg-error">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function deleteUser(id) {
+      if (!confirm('Delete this user and ALL of their outage reports, comments, and confirmations?')) return;
+      try {
+        await apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+        document.getElementById('adminMsg').innerHTML = '<div class="msg msg-ok">User and all their inputs deleted.</div>';
+        loadAdminUsers();
+      } catch (err) {
+        document.getElementById('adminMsg').innerHTML = `<div class="msg msg-error">${esc(err.message)}</div>`;
+      }
+    }
+
+    // Wire up Expand / Collapse buttons
+    document.getElementById('toggleOutagesBtn').addEventListener('click', () => {
+      outagesMode = outagesMode === 'all' ? 'recent' : 'all';
+      applyOutagesView();
+    });
+    document.getElementById('collapseOutagesBtn').addEventListener('click', () => {
+      outagesMode = outagesMode === 'none' ? 'recent' : 'none';
+      applyOutagesView();
+    });
+
+    document.getElementById('toggleUsersBtn').addEventListener('click', () => {
+      usersMode = usersMode === 'all' ? 'recent' : 'all';
+      renderUsersTable();
+    });
+    document.getElementById('collapseUsersBtn').addEventListener('click', () => {
+      usersMode = usersMode === 'none' ? 'recent' : 'none';
+      renderUsersTable();
+    });
+
+    // Wait for admin.js to populate #adminOutages, cache all rows, then show recent 5
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAdminUsers();
+      const tbody = document.getElementById('adminOutages');
+      const observer = new MutationObserver(() => {
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        if (rows.length > 0 && !rows[0].textContent.includes('Loading')) {
+          allOutageRowsCache = rows.map((r) => r.cloneNode(true));
+          observer.disconnect();
+          applyOutagesView();
+        }
+      });
+      observer.observe(tbody, { childList: true });
+    });
+  </script>
 </body>
 </html>
